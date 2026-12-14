@@ -73,21 +73,27 @@ with st.container(border=True):
     with tab_upload:
         uploaded = st.file_uploader("Upload an uncompressed .wav recording", type=["wav"])
         if uploaded is not None:
-            temp_dir = Path(tempfile.gettempdir()) / "acoustic_resonance_uploads"
-            temp_dir.mkdir(parents=True, exist_ok=True)
-            wav_path = temp_dir / uploaded.name
-            wav_path.write_bytes(uploaded.getvalue())
-            st.session_state["active_wav"] = str(wav_path)
+            file_sig = (uploaded.name, uploaded.size)
+            if st.session_state.get("last_upload_sig") != file_sig:
+                temp_dir = Path(tempfile.gettempdir()) / "acoustic_resonance_uploads"
+                temp_dir.mkdir(parents=True, exist_ok=True)
+                wav_path = temp_dir / uploaded.name
+                wav_path.write_bytes(uploaded.getvalue())
+                st.session_state["last_upload_sig"] = file_sig
+                st.session_state["active_wav"] = str(wav_path)
 
     with tab_record:
         st.markdown("**Record with Device Microphone** — Tap the mic icon, stay quiet 2s, strike the object, then tap stop.")
         browser_audio = st.audio_input("Record impact sound (.wav)")
         if browser_audio is not None:
-            temp_dir = Path(tempfile.gettempdir()) / "acoustic_resonance_uploads"
-            temp_dir.mkdir(parents=True, exist_ok=True)
-            wav_path = temp_dir / "browser_recording.wav"
-            wav_path.write_bytes(browser_audio.getvalue())
-            st.session_state["active_wav"] = str(wav_path)
+            audio_bytes = browser_audio.getvalue()
+            if st.session_state.get("last_browser_len") != len(audio_bytes):
+                temp_dir = Path(tempfile.gettempdir()) / "acoustic_resonance_uploads"
+                temp_dir.mkdir(parents=True, exist_ok=True)
+                wav_path = temp_dir / "browser_recording.wav"
+                wav_path.write_bytes(audio_bytes)
+                st.session_state["last_browser_len"] = len(audio_bytes)
+                st.session_state["active_wav"] = str(wav_path)
 
         input_devices = list_input_devices()
         if input_devices:

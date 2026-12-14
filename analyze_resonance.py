@@ -11,6 +11,7 @@ from scipy.fft import rfft, rfftfreq
 from scipy.io import wavfile
 from scipy.optimize import curve_fit
 from scipy.signal import butter, find_peaks, hilbert, sosfiltfilt
+from scipy.signal.windows import tukey
 
 from physics_models import (
     MATERIAL_DENSITIES,
@@ -103,8 +104,9 @@ def compute_fft_spectrum(
     sample_rate: int,
     zero_pad_factor: int = 4,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Apply Hanning window + zero-padding and compute FFT magnitude and power spectrum."""
-    window = np.hanning(len(sig))
+    """Apply Tukey window + zero-padding and compute FFT magnitude and power spectrum."""
+    # Tukey (alpha=0.05) avoids attenuating t=0 where exponential decay energy is highest
+    window = tukey(len(sig), alpha=0.05)
     n_fft = len(sig) * zero_pad_factor
     yf = np.abs(rfft(sig * window, n=n_fft))
     xf = rfftfreq(n_fft, 1.0 / sample_rate)

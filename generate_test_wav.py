@@ -1,4 +1,4 @@
-"""Generate a synthetic damped-resonance WAV file for pipeline verification."""
+"""Generate realistic synthetic damped-resonance WAV files for testing."""
 
 import argparse
 from pathlib import Path
@@ -14,22 +14,37 @@ def generate_synthetic_ring(
     ring_sec: float = 4.0,
     f0_hz: float = 440.0,
     tau_s: float = 0.85,
-    noise_level: float = 0.004,
+    noise_level: float = 0.002,
+    metallic: bool = False,
 ) -> Path:
-    """Create a synthetic WAV with 2s silence + damped harmonic ring-down."""
+    """Create a synthetic WAV with 2s silence + realistic mallet strike + damped ring-down."""
     rng = np.random.default_rng(42)
     n_noise = int(noise_sec * sample_rate)
     n_ring = int(ring_sec * sample_rate)
 
     t_ring = np.arange(n_ring) / sample_rate
-    # Fundamental + 2nd harmonic + 3rd harmonic with realistic decay
-    ring = (
-        0.75 * np.exp(-t_ring / tau_s) * np.sin(2.0 * np.pi * f0_hz * t_ring)
-        + 0.30 * np.exp(-t_ring / (tau_s * 0.7)) * np.sin(2.0 * np.pi * (2.0 * f0_hz) * t_ring)
-        + 0.15 * np.exp(-t_ring / (tau_s * 0.5)) * np.sin(2.0 * np.pi * (3.0 * f0_hz) * t_ring)
+    # Smooth 3 ms attack + brief 15 ms mallet impact transient
+    attack = 1.0 - np.exp(-t_ring / 0.003)
+    impact_thud = (
+        0.35
+        * np.exp(-t_ring / 0.006)
+        * np.sin(2.0 * np.pi * (f0_hz * 0.45) * t_ring)
     )
 
-    signal = np.concatenate([np.zeros(n_noise), ring])
+    ring = attack * (
+        0.80 * np.exp(-t_ring / tau_s) * np.sin(2.0 * np.pi * f0_hz * t_ring)
+        + 0.25 * np.exp(-t_ring / (tau_s * 0.75)) * np.sin(2.0 * np.pi * (2.0 * f0_hz) * t_ring)
+        + 0.10 * np.exp(-t_ring / (tau_s * 0.55)) * np.sin(2.0 * np.pi * (3.0 * f0_hz) * t_ring)
+    )
+
+    if metallic:
+        # Subtle higher metallic shimmer overtones for iron/steel
+        ring += attack * (
+            0.12 * np.exp(-t_ring / (tau_s * 0.8)) * np.sin(2.0 * np.pi * (2.756 * f0_hz) * t_ring)
+            + 0.06 * np.exp(-t_ring / (tau_s * 0.5)) * np.sin(2.0 * np.pi * (5.404 * f0_hz) * t_ring)
+        )
+
+    signal = np.concatenate([np.zeros(n_noise), impact_thud + ring])
     signal += rng.normal(0.0, noise_level, size=len(signal))
     signal = signal / np.max(np.abs(signal)) * 0.9
 
@@ -48,8 +63,14 @@ def main() -> None:
     parser.add_argument("--out", default="samples/synthetic_ring.wav")
     parser.add_argument("--f0", type=float, default=440.0)
     parser.add_argument("--tau", type=float, default=0.85)
+    parser.add_argument("--metallic", action="store_true", help="Add metallic overtones")
     args = parser.parse_args()
-    generate_synthetic_ring(output_path=args.out, f0_hz=args.f0, tau_s=args.tau)
+    generate_synthetic_ring(
+        output_path=args.out,
+        f0_hz=args.f0,
+        tau_s=args.tau,
+        metallic=args.metallic,
+    )
 
 
 if __name__ == "__main__":
