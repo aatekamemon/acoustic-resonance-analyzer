@@ -1,0 +1,3 @@
+file,f0_hz,tau_s,fwhm_hz,q_time,q_freq,q_agreement_pct,snr_db
+synthetic_ring.wav,440.018,0.8511,0.4067,1176.57,1081.95,92,33.1
+trial_01.wav,111.119,0.1645,0.9432,57.42,117.81,48.7,29.5
